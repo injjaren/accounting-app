@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>نظام المحاسبة 2025</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f3f4f6;
+      overflow-x: hidden;
+    }
+    input, textarea, select {
+      font-size: 16px !important; /* منع zoom في iOS */
+    }
+    @media (max-width: 768px) {
+      .desktop-only {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+import React, { useState, useMemo, useEffect } from 'react';
+import { Download, Settings, TrendingUp, DollarSign, Package, Users, FileText, Calendar, AlertCircle, CheckCircle, Save } from 'lucide-react';
+
+const AccountingSystem = () => {
+const [activeTab, setActiveTab] = useState('dashboard');
+const [saveStatus, setSaveStatus] = useState('');
+const [currentYear, setCurrentYear] = useState(() => {
+try {
+return localStorage.getItem('current-year') || '2025';
+} catch {
+return '2025';
+}
+});
+const [showYearClose, setShowYearClose] = useState(false);
+const [archivedYears, setArchivedYears] = useState(() => {
+try {
+const saved = localStorage.getItem('archived-years');
+return saved ? JSON.parse(saved) : [];
+} catch {
+return [];
+}
+});
+
+const loadData = (key, defaultValue) => {
+try {
+const saved = localStorage.getItem(`${key}-${currentYear}`);
+return saved ? JSON.parse(saved) : defaultValue;
+} catch {
+return defaultValue;
+}
+};
+
+const saveData = (key, data) => {
+try {
+localStorage.setItem(`${key}-${currentYear}`, JSON.stringify(data));
+} catch (error) {
+console.error('خطأ في الحفظ:', error);
+}
+};
+
+const [initialSettings, setInitialSettings] = useState({
+cashBalance: 0,
+bankBalance: 0,
+customersDebt: 0,
+suppliersDebt: 0,
+inventoryValue: 0,
+goodsInVehicle: 0,
+capital: 0,
+fixedAssets: 0,
+loans: 0,
+startDate: '2025-01-01',
+endDate: '2025-12-31'
+});
+
+const [inventory, setInventory] = useState({
+  finalValue: 0,
+  notes: ''
+});
+
+const [customers, setCustomers] = useState({
+  finalDebt: 0,
+  notes: ''
+});
+
+const [suppliers, setSuppliers] = useState({
+  finalDebt: 0,
+  notes: ''
+});
+
+const [finalBalances, setFinalBalances] = useState({
+  cashBalance: 0,
+  bankBalance: 0,
+  goodsInVehicle: 0
+});
+
+const [expenses, setExpenses] = useState({
+rent: Array(12).fill(0),
+salaries: Array(12).fill(0),
+vehicle: Array(12).fill(0),
+utilities: Array(12).fill(0),
+communications: Array(12).fill(0),
+insurance: Array(12).fill(0),
+taxes: Array(12).fill(0),
+marketing: Array(12).fill(0),
+stationery: Array(12).fill(0),
+maintenance: Array(12).fill(0),
+tripExpenses: Array(12).fill(0),
+miscellaneous: Array(12).fill(0)
+});
+
+const [trips, setTrips] = useState([]);
+
+const [salesData, setSalesData] = useState({
+  totalSales: 0,
+  salesReturns: 0,
+  salesDiscounts: 0
+});
+
+const [purchasesData, setPurchasesData] = useState({
+  totalPurchases: 0,
+  purchaseReturns: 0,
+  purchaseDiscounts: 0
+});
+
+const [partners, setPartners] = useState([
+  { id: 1, name: '', contribution: 0 }
+]);
+
+useEffect(() => {
+const timer = setTimeout(() => {
+saveData('accounting-settings', initialSettings);
+saveData('accounting-inventory', inventory);
+saveData('accounting-customers', customers);
+saveData('accounting-suppliers', suppliers);
+saveData('accounting-expenses', expenses);
+saveData('accounting-trips', trips);
+saveData('accounting-partners', partners);
+saveData('accounting-final-balances', finalBalances);
+saveData('accounting-sales-data', salesData);
+saveData('accounting-purchases-data', purchasesData);
+
+  setSaveStatus('✓ تم الحفظ');
+  setTimeout(() => setSaveStatus(''), 2000);
+}, 1000);
+
+return () => clearTimeout(timer);
+}, [initialSettings, inventory, customers, suppliers, expenses, trips, partners, finalBalances, salesData, purchasesData, currentYear]);
+
+const metrics = useMemo(() => {
+// ========== INCOME STATEMENT (حساب النتائج) ==========
+// Net Sales
+const netSales = salesData.totalSales - salesData.salesReturns - salesData.salesDiscounts;
+
+// Net Purchases
+const netPurchases = purchasesData.totalPurchases - purchasesData.purchaseReturns - purchasesData.purchaseDiscounts;
+
+// Stock Variation (تغير المخزون)
+const stockVariation = inventory.finalValue - initialSettings.inventoryValue;
+
+// Cost of Goods Sold (تكلفة البضاعة المباعة)
+// COGS = Opening Inventory + Net Purchases - Closing Inventory
+const cogs = initialSettings.inventoryValue + netPurchases - inventory.finalValue;
+
+// Gross Profit (مجمل الربح)
+const grossProfit = netSales - cogs;
+
+// Total Operating Expenses (المصاريف التشغيلية)
+const totalExpenses = Object.values(expenses).reduce((sum, monthlyExpenses) =>
+  sum + monthlyExpenses.reduce((a, b) => a + b, 0), 0
+);
+
+// Net Profit (صافي الربح)
+// Profit = Sales - COGS - Expenses
+const netProfit = grossProfit - totalExpenses;
+
+// ========== BALANCE SHEET VALUES (قيم الميزانية - للعرض فقط) ==========
+const currentCustomersDebt = customers.finalDebt;
+const currentSuppliersDebt = suppliers.finalDebt;
+const currentInventoryValue = inventory.finalValue;
+const currentGoodsInVehicle = finalBalances.goodsInVehicle;
+const finalCashBalance = finalBalances.cashBalance;
+const finalBankBalance = finalBalances.bankBalance;
+
+return {
+  // Income Statement
+  netSales,
+  netPurchases,
+  cogs,
+  stockVariation,
+  grossProfit,
+  totalExpenses,
+  netProfit,
+  grossProfitMargin: netSales > 0 ? (grossProfit / netSales * 100).toFixed(2) : 0,
+  netProfitMargin: netSales > 0 ? (netProfit / netSales * 100).toFixed(2) : 0,
+  
+  // Balance Sheet (informational only)
+  currentCustomersDebt,
+  currentSuppliersDebt,
+  currentInventoryValue,
+  currentGoodsInVehicle,
+  finalCashBalance,
+  finalBankBalance,
+  
+  // Other
+  transactionsCount: Object.values(expenses).flat().filter(e => e > 0).length
+};
+}, [inventory, customers, suppliers, expenses, initialSettings, finalBalances, salesData, purchasesData]);
+
+// نظام التنبيهات المحاسبية
+const accountingAlerts = useMemo(() => {
+const alerts = [];
+
+// 1. التحقق من موازنة الميزانية (Assets = Liabilities + Equity)
+const totalAssets = metrics.finalCashBalance + metrics.finalBankBalance + 
+                    metrics.currentCustomersDebt + metrics.currentInventoryValue + 
+                    metrics.currentGoodsInVehicle + initialSettings.fixedAssets;
+
+const totalLiabilitiesAndEquity = metrics.currentSuppliersDebt + initialSettings.loans + 
+                                   initialSettings.capital + metrics.netProfit;
+
+const balanceDifference = Math.abs(totalAssets - totalLiabilitiesAndEquity);
+
+if (balanceDifference > 1) { // هامش خطأ صغير للتقريب
+  alerts.push({
+    type: 'error',
+    title: '⚠️ عدم توازن الميزانية',
+    message: `الأصول (${formatCurrency(totalAssets)}) لا تساوي الخصوم وحقوق الملكية (${formatCurrency(totalLiabilitiesAndEquity)}). الفرق: ${formatCurrency(balanceDifference)}`,
+    suggestion: 'تحقق من: رأس المال، الأرصدة النهائية، أو الأصول الثابتة'
+  });
+}
+
+// 2. التحقق من المبيعات والمشتريات
+if (salesData.totalSales === 0 && (metrics.finalCashBalance > 0 || customers.finalDebt > 0)) {
+  alerts.push({
+    type: 'warning',
+    title: '💡 تنبيه: لا توجد مبيعات',
+    message: 'لم تقم بإدخال أي مبيعات، لكن لديك نقدية أو ديون زبائن',
+    suggestion: 'أدخل قيمة المبيعات في صفحة "المبيعات والمشتريات"'
+  });
+}
+
+if (purchasesData.totalPurchases === 0 && metrics.currentInventoryValue > initialSettings.inventoryValue) {
+  alerts.push({
+    type: 'warning',
+    title: '💡 تنبيه: لا توجد مشتريات',
+    message: 'المخزون النهائي أكبر من الابتدائي لكن لا توجد مشتريات مسجلة',
+    suggestion: 'أدخل قيمة المشتريات في صفحة "المبيعات والمشتريات"'
+  });
+}
+
+// 3. التحقق من المخزون المنطقي
+const theoreticallFinalInventory = initialSettings.inventoryValue + metrics.netPurchases - metrics.cogs;
+const inventoryDifference = Math.abs(metrics.currentInventoryValue - theoreticallFinalInventory);
+
+if (inventoryDifference > initialSettings.inventoryValue * 0.3 && initialSettings.inventoryValue > 0) {
+  alerts.push({
+    type: 'warning',
+    title: '🔍 تحقق من المخزون',
+    message: `المخزون النهائي المدخل (${formatCurrency(metrics.currentInventoryValue)}) يختلف كثيراً عن المتوقع محاسبياً`,
+    suggestion: 'تحقق من الجرد الفعلي أو من قيم المبيعات والمشتريات'
+  });
+}
+
+// 4. التحقق من هامش الربح السالب
+if (metrics.grossProfit < 0) {
+  alerts.push({
+    type: 'error',
+    title: '📉 مجمل ربح سالب',
+    message: `مجمل الربح سالب (${formatCurrency(metrics.grossProfit)})، تكلفة البضاعة أكبر من المبيعات`,
+    suggestion: 'تحقق من: أسعار البيع، تكلفة المشتريات، أو المخزون النهائي'
+  });
+}
+
+// 5. التحقق من الصندوق السالب
+if (metrics.finalCashBalance < 0) {
+  alerts.push({
+    type: 'error',
+    title: '💵 رصيد صندوق سالب',
+    message: `رصيد الصندوق سالب (${formatCurrency(metrics.finalCashBalance)})`,
+    suggestion: 'الصندوق لا يمكن أن يكون سالباً، تحقق من الرصيد النهائي'
+  });
+}
+
+// 6. التحقق من النسب المالية غير الطبيعية
+if (metrics.totalExpenses > metrics.netSales && metrics.netSales > 0) {
+  alerts.push({
+    type: 'warning',
+    title: '📊 مصاريف مرتفعة',
+    message: 'المصاريف أكبر من المبيعات',
+    suggestion: 'راجع بنود المصاريف للتأكد من صحتها'
+  });
+}
+
+// 7. التحقق من المردودات المنطقية
+if (salesData.salesReturns > salesData.totalSales * 0.5) {
+  alerts.push({
+    type: 'warning',
+    title: '🔄 مردودات مبيعات مرتفعة',
+    message: `مردودات المبيعات (${formatCurrency(salesData.salesReturns)}) تمثل أكثر من 50% من المبيعات`,
+    suggestion: 'تحقق من قيمة المردودات'
+  });
+}
+
+if (purchasesData.purchaseReturns > purchasesData.totalPurchases * 0.5) {
+  alerts.push({
+    type: 'warning',
+    title: '🔄 مردودات مشتريات مرتفعة',
+    message: `مردودات المشتريات (${formatCurrency(purchasesData.purchaseReturns)}) تمثل أكثر من 50% من المشتريات`,
+    suggestion: 'تحقق من قيمة المردودات'
+  });
+}
+
+// 8. التحقق من ديون الزبائن المنطقية
+if (metrics.currentCustomersDebt > metrics.netSales * 2 && metrics.netSales > 0) {
+  alerts.push({
+    type: 'info',
+    title: 'ℹ️ ديون زبائن مرتفعة',
+    message: 'ديون الزبائن أكثر من ضعف المبيعات السنوية',
+    suggestion: 'قد تحتاج لمراجعة سياسة التحصيل'
+  });
+}
+
+// 9. تنبيه إيجابي للأرباح الجيدة
+if (metrics.netProfitMargin > 20 && metrics.netProfit > 0) {
+  alerts.push({
+    type: 'success',
+    title: '✅ أداء ممتاز',
+    message: `هامش ربح صافي ممتاز: ${metrics.netProfitMargin}%`,
+    suggestion: ''
+  });
+}
+
+return alerts;
+}, [metrics, initialSettings, salesData, purchasesData, inventory, customers, suppliers]);
+
+const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+const formatCurrency = (amount) => {
+return new Intl.NumberFormat('ar-MA', { style: 'decimal', minimumFractionDigits: 2 }).format(amount) + ' درهم';
+};
+
+const closeYear = () => {
+if (!confirm(`هل أنت متأكد من إغلاق السنة ${currentYear}؟`)) return;
+
+try {
+  const yearData = { year: currentYear, initialSettings, inventory, customers, suppliers, expenses, trips, metrics };
+  localStorage.setItem(`archive-year-${currentYear}`, JSON.stringify(yearData));
+  
+  const newArchivedYears = [...archivedYears, currentYear];
+  setArchivedYears(newArchivedYears);
+  localStorage.setItem('archived-years', JSON.stringify(newArchivedYears));
+  
+  const nextYear = (parseInt(currentYear) + 1).toString();
+  setCurrentYear(nextYear);
+  localStorage.setItem('current-year', nextYear);
+  
+  setShowYearClose(false);
+  alert(`✓ تم إغلاق السنة ${currentYear}`);
+} catch (error) {
+  alert('حدث خطأ');
+}
+};
+
+return (
+<div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100" dir="rtl">
+<div className="bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg">
+<div className="container mx-auto px-4 py-6">
+<div className="flex items-center justify-between flex-wrap gap-4">
+<div>
+<h1 className="text-3xl font-bold mb-2">نظام محاسبة تجارة لوازم الخياطة</h1>
+<p className="text-blue-100">السنة المالية: {currentYear}</p>
+</div>
+<div className="flex items-center gap-4 flex-wrap">
+{saveStatus && (
+<div className="bg-green-500 text-white px-4 py-2 rounded-lg flex items-center gap-2">
+<Save size={18} />
+{saveStatus}
+</div>
+)}
+<button
+onClick={() => setShowYearClose(true)}
+className="bg-yellow-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-yellow-600 transition-all"
+>
+إغلاق السنة
+</button>
+</div>
+</div>
+</div>
+</div>
+
+  {showYearClose && (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl shadow-2xl p-8 max-w-2xl w-full">
+        <h2 className="text-2xl font-bold mb-6">إغلاق السنة {currentYear}</h2>
+        <div className="flex gap-4">
+          <button onClick={closeYear} className="flex-1 bg-yellow-600 text-white px-6 py-3 rounded-lg font-bold">
+            نعم، إغلاق السنة
+          </button>
+          <button onClick={() => setShowYearClose(false)} className="flex-1 bg-gray-300 text-gray-700 px-6 py-3 rounded-lg font-bold">
+            إلغاء
+          </button>
+        </div>
+      </div>
+    </div>
+  )}
+
+  <div className="bg-white shadow-md border-b-2 border-blue-100 overflow-x-auto">
+    <div className="container mx-auto px-4">
+      <div className="flex gap-2">
+        {[
+          { id: 'dashboard', label: 'المؤشرات' },
+          { id: 'settings', label: 'الأرصدة الابتدائية' },
+          { id: 'balances', label: 'الأرصدة النهائية' },
+          { id: 'sales-purchases', label: 'المبيعات والمشتريات' },
+          { id: 'expenses', label: 'المصاريف' },
+          { id: 'trips', label: 'الجولات' },
+          { id: 'financials', label: 'القوائم المالية' },
+          { id: 'closing', label: 'إقفال السنة' }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-3 font-semibold whitespace-nowrap transition-all ${
+              activeTab === tab.id 
+                ? 'border-b-4 border-blue-600 text-blue-600 bg-blue-50' 
+                : 'text-gray-600 hover:text-blue-600'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <div className="container mx-auto px-4 py-8">
+    {activeTab === 'dashboard' && (
+      <div>
+        {/* التنبيهات المحاسبية */}
+        {accountingAlerts.length > 0 && (
+          <div className="bg-white p-6 rounded-xl shadow-lg mb-6">
+            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <span className="text-2xl">🔔</span>
+              التنبيهات والملاحظات المحاسبية ({accountingAlerts.length})
+            </h3>
+            <div className="space-y-3">
+              {accountingAlerts.map((alert, idx) => (
+                <div 
+                  key={idx}
+                  className={`p-4 rounded-lg border-l-4 ${
+                    alert.type === 'error' ? 'bg-red-50 border-red-500' :
+                    alert.type === 'warning' ? 'bg-amber-50 border-amber-500' :
+                    alert.type === 'success' ? 'bg-green-50 border-green-500' :
+                    'bg-blue-50 border-blue-500'
+                  }`}
+                >
+                  <div className="font-bold mb-1">{alert.title}</div>
+                  <div className="text-sm text-gray-700 mb-2">{alert.message}</div>
+                  {alert.suggestion && (
+                    <div className="text-xs text-gray-600 italic">
+                      💡 {alert.suggestion}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ملخص الأداء المالي */}
+        <div className="bg-white p-6 rounded-xl shadow-lg mb-6">
+          <h3 className="text-xl font-bold mb-4 text-gray-800">📋 ملخص الأداء المالي</h3>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="border-r-2 border-blue-100 pr-4">
+              <div className="text-sm text-gray-600 mb-1">الفترة المحاسبية</div>
+              <div className="text-lg font-bold text-blue-600">{currentYear}</div>
+            </div>
+            <div className="border-r-2 border-blue-100 pr-4">
+              <div className="text-sm text-gray-600 mb-1">إجمالي العمليات</div>
+              <div className="text-lg font-bold text-blue-600">{metrics.transactionsCount}</div>
+            </div>
+            <div className="border-r-2 border-blue-100 pr-4">
+              <div className="text-sm text-gray-600 mb-1">هامش الربح الإجمالي</div>
+              <div className="text-lg font-bold text-green-600">{metrics.grossProfitMargin}%</div>
+            </div>
+            <div>
+              <div className="text-sm text-gray-600 mb-1">هامش الربح الصافي</div>
+              <div className="text-lg font-bold text-emerald-600">{metrics.netProfitMargin}%</div>
+            </div>
+          </div>
+        </div>
+
+        {/* بطاقات المؤشرات */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[
+            { label: 'الصندوق', value: metrics.finalCashBalance, color: 'green', icon: '💵' },
+            { label: 'البنك', value: metrics.finalBankBalance, color: 'blue', icon: '🏦' },
+            { label: 'ديون الزبائن', value: metrics.currentCustomersDebt, color: 'amber', icon: '👥' },
+            { label: 'المخزون', value: metrics.currentInventoryValue, color: 'purple', icon: '📦' },
+            { label: 'صافي المبيعات', value: metrics.netSales, color: 'teal', icon: '📈' },
+            { label: 'صافي الربح', value: metrics.netProfit, color: metrics.netProfit >= 0 ? 'emerald' : 'red', icon: '💎' }
+          ].map((item, idx) => (
+            <div key={idx} className={`bg-gradient-to-br from-${item.color}-500 to-${item.color}-600 text-white p-6 rounded-xl shadow-lg`}>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="text-2xl">{item.icon}</span>
+                <div className="text-sm font-semibold opacity-80">{item.label}</div>
+              </div>
+              <div className="text-3xl font-bold">{formatCurrency(item.value)}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'settings' && (
+      <div className="bg-white p-8 rounded-xl shadow-lg">
+        <h2 className="text-2xl font-bold mb-6 text-center">الأرصدة الابتدائية - {currentYear}</h2>
+        
+        <div className="max-w-3xl mx-auto space-y-6">
+          {/* الصندوق */}
+          <div className="bg-gradient-to-r from-green-50 to-green-100 p-6 rounded-xl border-2 border-green-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">💵</div>
+              <h3 className="text-xl font-bold text-green-800">الصندوق (النقدية)</h3>
+            </div>
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">رصيد الصندوق الافتتاحي</label>
+              <input
+                type="number"
+                value={initialSettings.cashBalance}
+                onChange={(e) => setInitialSettings({...initialSettings, cashBalance: parseFloat(e.target.value) || 0})}
+                className="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:border-green-500 focus:outline-none text-lg font-bold"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* البنك */}
+          <div className="bg-gradient-to-r from-blue-50 to-blue-100 p-6 rounded-xl border-2 border-blue-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">🏦</div>
+              <h3 className="text-xl font-bold text-blue-800">البنك</h3>
+            </div>
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">رصيد البنك الافتتاحي</label>
+              <input
+                type="number"
+                value={initialSettings.bankBalance}
+                onChange={(e) => setInitialSettings({...initialSettings, bankBalance: parseFloat(e.target.value) || 0})}
+                className="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:border-blue-500 focus:outline-none text-lg font-bold"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* المخزون */}
+          <div className="bg-gradient-to-r from-purple-50 to-purple-100 p-6 rounded-xl border-2 border-purple-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">📦</div>
+              <h3 className="text-xl font-bold text-purple-800">المخزون</h3>
+            </div>
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">قيمة المخزون الافتتاحي</label>
+              <input
+                type="number"
+                value={initialSettings.inventoryValue}
+                onChange={(e) => setInitialSettings({...initialSettings, inventoryValue: parseFloat(e.target.value) || 0})}
+                className="w-full px-4 py-3 border-2 border-purple-300 rounded-lg focus:border-purple-500 focus:outline-none text-lg font-bold"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* السلع في السيارة */}
+          <div className="bg-gradient-to-r from-orange-50 to-orange-100 p-6 rounded-xl border-2 border-orange-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">🚚</div>
+              <h3 className="text-xl font-bold text-orange-800">السلع في السيارة</h3>
+            </div>
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">قيمة السلع في السيارة</label>
+              <input
+                type="number"
+                value={initialSettings.goodsInVehicle}
+                onChange={(e) => setInitialSettings({...initialSettings, goodsInVehicle: parseFloat(e.target.value) || 0})}
+                className="w-full px-4 py-3 border-2 border-orange-300 rounded-lg focus:border-orange-500 focus:outline-none text-lg font-bold"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* ديون الزبائن */}
+          <div className="bg-gradient-to-r from-amber-50 to-amber-100 p-6 rounded-xl border-2 border-amber-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">👥</div>
+              <h3 className="text-xl font-bold text-amber-800">ديون الزبائن</h3>
+            </div>
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">ديون الزبائن الافتتاحية</label>
+              <input
+                type="number"
+                value={initialSettings.customersDebt}
+                onChange={(e) => setInitialSettings({...initialSettings, customersDebt: parseFloat(e.target.value) || 0})}
+                className="w-full px-4 py-3 border-2 border-amber-300 rounded-lg focus:border-amber-500 focus:outline-none text-lg font-bold"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* ديون الموردين */}
+          <div className="bg-gradient-to-r from-red-50 to-red-100 p-6 rounded-xl border-2 border-red-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">🏭</div>
+              <h3 className="text-xl font-bold text-red-800">ديون الموردين</h3>
+            </div>
+            <div>
+              <label className="block font-semibold mb-2 text-gray-700">ديون الموردين الافتتاحية</label>
+              <input
+                type="number"
+                value={initialSettings.suppliersDebt}
+                onChange={(e) => setInitialSettings({...initialSettings, suppliersDebt: parseFloat(e.target.value) || 0})}
+                className="w-full px-4 py-3 border-2 border-red-300 rounded-lg focus:border-red-500 focus:outline-none text-lg font-bold"
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {/* رأس المال والأصول الثابتة والقروض */}
+          <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-6 rounded-xl border-2 border-gray-200">
+            <h3 className="text-lg font-bold text-gray-800 mb-4">بيانات إضافية</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700 text-sm">رأس المال</label>
+                <input
+                  type="number"
+                  value={initialSettings.capital}
+                  onChange={(e) => setInitialSettings({...initialSettings, capital: parseFloat(e.target.value) || 0})}
+                  className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-gray-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700 text-sm">الأصول الثابتة</label>
+                <input
+                  type="number"
+                  value={initialSettings.fixedAssets}
+                  onChange={(e) => setInitialSettings({...initialSettings, fixedAssets: parseFloat(e.target.value) || 0})}
+                  className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-gray-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700 text-sm">القروض</label>
+                <input
+                  type="number"
+                  value={initialSettings.loans}
+                  onChange={(e) => setInitialSettings({...initialSettings, loans: parseFloat(e.target.value) || 0})}
+                  className="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:border-gray-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ملخص */}
+          <div className="bg-gradient-to-r from-indigo-50 to-indigo-100 p-6 rounded-xl border-2 border-indigo-200">
+            <h3 className="text-lg font-bold text-indigo-800 mb-4 text-center">📊 ملخص الأرصدة الابتدائية</h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
+              <div>
+                <div className="text-xs text-gray-600 mb-1">الصندوق</div>
+                <div className="text-sm font-bold text-green-600">{formatCurrency(initialSettings.cashBalance)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">البنك</div>
+                <div className="text-sm font-bold text-blue-600">{formatCurrency(initialSettings.bankBalance)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">المخزون</div>
+                <div className="text-sm font-bold text-purple-600">{formatCurrency(initialSettings.inventoryValue)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">السلع بالسيارة</div>
+                <div className="text-sm font-bold text-orange-600">{formatCurrency(initialSettings.goodsInVehicle)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">ديون الزبائن</div>
+                <div className="text-sm font-bold text-amber-600">{formatCurrency(initialSettings.customersDebt)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">ديون الموردين</div>
+                <div className="text-sm font-bold text-red-600">{formatCurrency(initialSettings.suppliersDebt)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <p className="text-sm text-gray-700">
+              💡 <strong>ملاحظة:</strong> هذه هي الأرصدة في بداية السنة المالية {currentYear}. يتم حفظ جميع التغييرات تلقائياً.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'balances' && (
+      <div className="bg-white p-8 rounded-xl shadow-lg">
+        <h2 className="text-2xl font-bold mb-6 text-center">الأرصدة النهائية - {currentYear}</h2>
+        
+        <div className="max-w-3xl mx-auto space-y-6">
+          {/* الصندوق */}
+          <div className="bg-gradient-to-r from-green-50 to-green-100 p-6 rounded-xl border-2 border-green-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">💵</div>
+              <h3 className="text-xl font-bold text-green-800">الصندوق (النقدية)</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">رصيد الصندوق النهائي</label>
+                <input
+                  type="number"
+                  value={finalBalances.cashBalance}
+                  onChange={(e) => setFinalBalances({...finalBalances, cashBalance: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:border-green-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* البنك */}
+          <div className="bg-gradient-to-r from-blue-50 to-blue-100 p-6 rounded-xl border-2 border-blue-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">🏦</div>
+              <h3 className="text-xl font-bold text-blue-800">البنك</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">رصيد البنك النهائي</label>
+                <input
+                  type="number"
+                  value={finalBalances.bankBalance}
+                  onChange={(e) => setFinalBalances({...finalBalances, bankBalance: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:border-blue-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* المخزون */}
+          <div className="bg-gradient-to-r from-purple-50 to-purple-100 p-6 rounded-xl border-2 border-purple-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">📦</div>
+              <h3 className="text-xl font-bold text-purple-800">المخزون</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">القيمة النهائية للمخزون</label>
+                <input
+                  type="number"
+                  value={inventory.finalValue}
+                  onChange={(e) => setInventory({...inventory, finalValue: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-purple-300 rounded-lg focus:border-purple-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">ملاحظات</label>
+                <textarea
+                  value={inventory.notes}
+                  onChange={(e) => setInventory({...inventory, notes: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-purple-300 rounded-lg focus:border-purple-500 focus:outline-none"
+                  rows="2"
+                  placeholder="ملاحظات اختيارية..."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* السلع في السيارة */}
+          <div className="bg-gradient-to-r from-orange-50 to-orange-100 p-6 rounded-xl border-2 border-orange-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">🚚</div>
+              <h3 className="text-xl font-bold text-orange-800">السلع في السيارة</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">قيمة السلع في السيارة</label>
+                <input
+                  type="number"
+                  value={finalBalances.goodsInVehicle}
+                  onChange={(e) => setFinalBalances({...finalBalances, goodsInVehicle: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-orange-300 rounded-lg focus:border-orange-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ديون الزبائن */}
+          <div className="bg-gradient-to-r from-amber-50 to-amber-100 p-6 rounded-xl border-2 border-amber-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">👥</div>
+              <h3 className="text-xl font-bold text-amber-800">ديون الزبائن</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">إجمالي الديون المستحقة</label>
+                <input
+                  type="number"
+                  value={customers.finalDebt}
+                  onChange={(e) => setCustomers({...customers, finalDebt: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-amber-300 rounded-lg focus:border-amber-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">ملاحظات</label>
+                <textarea
+                  value={customers.notes}
+                  onChange={(e) => setCustomers({...customers, notes: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-amber-300 rounded-lg focus:border-amber-500 focus:outline-none"
+                  rows="2"
+                  placeholder="ملاحظات اختيارية..."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ديون الموردين */}
+          <div className="bg-gradient-to-r from-red-50 to-red-100 p-6 rounded-xl border-2 border-red-200">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="text-4xl">🏭</div>
+              <h3 className="text-xl font-bold text-red-800">ديون الموردين</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">إجمالي الديون المستحقة</label>
+                <input
+                  type="number"
+                  value={suppliers.finalDebt}
+                  onChange={(e) => setSuppliers({...suppliers, finalDebt: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-red-300 rounded-lg focus:border-red-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">ملاحظات</label>
+                <textarea
+                  value={suppliers.notes}
+                  onChange={(e) => setSuppliers({...suppliers, notes: e.target.value})}
+                  className="w-full px-4 py-3 border-2 border-red-300 rounded-lg focus:border-red-500 focus:outline-none"
+                  rows="2"
+                  placeholder="ملاحظات اختيارية..."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ملخص */}
+          <div className="bg-gradient-to-r from-indigo-50 to-indigo-100 p-6 rounded-xl border-2 border-indigo-200">
+            <h3 className="text-lg font-bold text-indigo-800 mb-4 text-center">📊 ملخص الأرصدة النهائية</h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
+              <div>
+                <div className="text-xs text-gray-600 mb-1">الصندوق</div>
+                <div className="text-sm font-bold text-green-600">{formatCurrency(finalBalances.cashBalance)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">البنك</div>
+                <div className="text-sm font-bold text-blue-600">{formatCurrency(finalBalances.bankBalance)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">المخزون</div>
+                <div className="text-sm font-bold text-purple-600">{formatCurrency(inventory.finalValue)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">السلع بالسيارة</div>
+                <div className="text-sm font-bold text-orange-600">{formatCurrency(finalBalances.goodsInVehicle)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">ديون الزبائن</div>
+                <div className="text-sm font-bold text-amber-600">{formatCurrency(customers.finalDebt)}</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-600 mb-1">ديون الموردين</div>
+                <div className="text-sm font-bold text-red-600">{formatCurrency(suppliers.finalDebt)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <p className="text-sm text-gray-700">
+              💡 <strong>ملاحظة:</strong> أدخل القيم النهائية بعد الجرد الفعلي في نهاية السنة {currentYear}. يتم حفظ جميع البيانات تلقائياً.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'sales-purchases' && (
+      <div className="bg-white p-8 rounded-xl shadow-lg">
+        <h2 className="text-2xl font-bold mb-6 text-center">المبيعات والمشتريات - {currentYear}</h2>
+        <p className="text-center text-gray-600 mb-8">هذه البيانات تُستخدم لحساب صافي الربح في قائمة الدخل</p>
+        
+        <div className="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
+          {/* المبيعات */}
+          <div className="bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-xl border-2 border-green-200">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="text-4xl">📈</div>
+              <h3 className="text-2xl font-bold text-green-800">المبيعات</h3>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">إجمالي المبيعات</label>
+                <input
+                  type="number"
+                  value={salesData.totalSales}
+                  onChange={(e) => setSalesData({...salesData, totalSales: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:border-green-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+              
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">مردودات المبيعات</label>
+                <input
+                  type="number"
+                  value={salesData.salesReturns}
+                  onChange={(e) => setSalesData({...salesData, salesReturns: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-red-300 rounded-lg focus:border-red-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+              
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">خصومات المبيعات</label>
+                <input
+                  type="number"
+                  value={salesData.salesDiscounts}
+                  onChange={(e) => setSalesData({...salesData, salesDiscounts: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-red-300 rounded-lg focus:border-red-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+              
+              <div className="pt-4 border-t-2 border-green-300">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-gray-700">صافي المبيعات:</span>
+                  <span className="text-xl font-bold text-green-600">
+                    {formatCurrency(salesData.totalSales - salesData.salesReturns - salesData.salesDiscounts)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* المشتريات */}
+          <div className="bg-gradient-to-br from-blue-50 to-cyan-50 p-6 rounded-xl border-2 border-blue-200">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="text-4xl">📦</div>
+              <h3 className="text-2xl font-bold text-blue-800">المشتريات</h3>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">إجمالي المشتريات</label>
+                <input
+                  type="number"
+                  value={purchasesData.totalPurchases}
+                  onChange={(e) => setPurchasesData({...purchasesData, totalPurchases: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:border-blue-500 focus:outline-none text-lg font-bold"
+                  placeholder="0.00"
+                />
+              </div>
+              
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">مردودات المشتريات</label>
+                <input
+                  type="number"
+                  value={purchasesData.purchaseReturns}
+                  onChange={(e) => setPurchasesData({...purchasesData, purchaseReturns: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:border-green-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+              
+              <div>
+                <label className="block font-semibold mb-2 text-gray-700">خصومات المشتريات</label>
+                <input
+                  type="number"
+                  value={purchasesData.purchaseDiscounts}
+                  onChange={(e) => setPurchasesData({...purchasesData, purchaseDiscounts: parseFloat(e.target.value) || 0})}
+                  className="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:border-green-500 focus:outline-none"
+                  placeholder="0.00"
+                />
+              </div>
+              
+              <div className="pt-4 border-t-2 border-blue-300">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-gray-700">صافي المشتريات:</span>
+                  <span className="text-xl font-bold text-blue-600">
+                    {formatCurrency(purchasesData.totalPurchases - purchasesData.purchaseReturns - purchasesData.purchaseDiscounts)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 p-6 bg-amber-50 rounded-xl border-2 border-amber-200 max-w-4xl mx-auto">
+          <h4 className="font-bold text-amber-900 mb-3 text-center">📊 معلومات مهمة</h4>
+          <ul className="space-y-2 text-sm text-gray-700">
+            <li>• <strong>صافي المبيعات</strong> = المبيعات - المردودات - الخصومات</li>
+            <li>• <strong>صافي المشتريات</strong> = المشتريات - المردودات - الخصومات</li>
+            <li>• هذه القيم تُستخدم لحساب <strong>تكلفة البضاعة المباعة</strong> و <strong>مجمل الربح</strong></li>
+            <li>• الربح = صافي المبيعات - تكلفة البضاعة المباعة - المصاريف</li>
+          </ul>
+        </div>
+      </div>
+    )}
+
+
+    {activeTab === 'expenses' && (
+      <div className="bg-white p-8 rounded-xl shadow-lg">
+        <h2 className="text-2xl font-bold mb-6">المصاريف الشهرية - {currentYear}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-blue-600 text-white">
+                <th className="p-3 text-right sticky right-0 bg-blue-600">بند المصروف</th>
+                {months.map((month, idx) => (
+                  <th key={idx} className="p-3 text-center">{month}</th>
+                ))}
+                <th className="p-3 text-center bg-blue-700">المجموع</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(expenses).map(([key, values], idx) => {
+                const labels = {
+                  rent: 'الإيجار',
+                  salaries: 'الرواتب',
+                  vehicle: 'السيارة',
+                  utilities: 'الماء والكهرباء',
+                  communications: 'الاتصالات',
+                  insurance: 'التأمين',
+                  taxes: 'الضرائب',
+                  marketing: 'التسويق',
+                  stationery: 'القرطاسية',
+                  maintenance: 'الصيانة',
+                  tripExpenses: 'مصاريف الجولات',
+                  miscellaneous: 'متنوعة'
+                };
+                const total = values.reduce((a, b) => a + b, 0);
+                return (
+                  <tr key={key} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <td className="p-2 font-semibold sticky right-0 bg-inherit">{labels[key]}</td>
+                    {values.map((value, monthIdx) => (
+                      <td key={monthIdx} className="p-2">
+                        <input
+                          type="number"
+                          value={value}
+                          onChange={(e) => {
+                            const newExpenses = {...expenses};
+                            newExpenses[key][monthIdx] = parseFloat(e.target.value) || 0;
+                            setExpenses(newExpenses);
+                          }}
+                          className="w-20 px-2 py-1 border rounded text-center"
+                        />
+                      </td>
+                    ))}
+                    <td className="p-2 font-bold text-red-600 text-center">{formatCurrency(total)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'trips' && (
+      <div className="bg-white p-8 rounded-xl shadow-lg">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold">إدارة الجولات التجارية</h2>
+          <button 
+            onClick={() => setTrips([...trips, {
+              id: trips.length + 1,
+              number: trips.length + 1,
+              startDate: '',
+              endDate: '',
+              cities: '',
+              goodsValue: 0,
+              cashSales: 0,
+              creditSales: 0,
+              returned: 0,
+              tripExpenses: 0,
+              notes: ''
+            }])}
+            className="bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700"
+          >
+            + إضافة جولة
+          </button>
+        </div>
+        
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-blue-600 text-white">
+                <th className="p-3 text-right">رقم الجولة</th>
+                <th className="p-3 text-right">تاريخ البداية</th>
+                <th className="p-3 text-right">تاريخ النهاية</th>
+                <th className="p-3 text-right">المدن</th>
+                <th className="p-3 text-right">قيمة البضاعة</th>
+                <th className="p-3 text-right">المبيعات النقدية</th>
+                <th className="p-3 text-right">المبيعات الآجلة</th>
+                <th className="p-3 text-right">المرتجع</th>
+                <th className="p-3 text-right">مصاريف الجولة</th>
+              </tr>
+            </thead>
+            <tbody>
+              {trips.length === 0 ? (
+                <tr>
+                  <td colSpan="9" className="p-8 text-center text-gray-500">
+                    لا توجد جولات. اضغط "إضافة جولة" للبدء
+                  </td>
+                </tr>
+              ) : (
+                trips.map((trip, index) => (
+                  <tr key={trip.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                    <td className="p-2 text-center font-bold">{trip.number}</td>
+                    <td className="p-2">
+                      <input 
+                        type="date" 
+                        value={trip.startDate}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].startDate = e.target.value;
+                          setTrips(newTrips);
+                        }}
+                        className="w-28 px-2 py-1 border rounded"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="date" 
+                        value={trip.endDate}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].endDate = e.target.value;
+                          setTrips(newTrips);
+                        }}
+                        className="w-28 px-2 py-1 border rounded"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="text" 
+                        value={trip.cities}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].cities = e.target.value;
+                          setTrips(newTrips);
+                        }}
+                        className="w-32 px-2 py-1 border rounded"
+                        placeholder="المدن"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="number" 
+                        value={trip.goodsValue}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].goodsValue = parseFloat(e.target.value) || 0;
+                          setTrips(newTrips);
+                        }}
+                        className="w-24 px-2 py-1 border rounded"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="number" 
+                        value={trip.cashSales}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].cashSales = parseFloat(e.target.value) || 0;
+                          setTrips(newTrips);
+                        }}
+                        className="w-24 px-2 py-1 border rounded"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="number" 
+                        value={trip.creditSales}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].creditSales = parseFloat(e.target.value) || 0;
+                          setTrips(newTrips);
+                        }}
+                        className="w-24 px-2 py-1 border rounded"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="number" 
+                        value={trip.returned}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].returned = parseFloat(e.target.value) || 0;
+                          setTrips(newTrips);
+                        }}
+                        className="w-24 px-2 py-1 border rounded"
+                      />
+                    </td>
+                    <td className="p-2">
+                      <input 
+                        type="number" 
+                        value={trip.tripExpenses}
+                        onChange={(e) => {
+                          const newTrips = [...trips];
+                          newTrips[index].tripExpenses = parseFloat(e.target.value) || 0;
+                          setTrips(newTrips);
+                        }}
+                        className="w-24 px-2 py-1 border rounded"
+                      />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'financials' && (
+      <div className="space-y-6">
+        {/* تنبيه عدم التوازن في الميزانية */}
+        {accountingAlerts.filter(a => a.type === 'error' && a.title.includes('الميزانية')).length > 0 && (
+          <div className="bg-red-50 border-2 border-red-300 p-6 rounded-xl">
+            <h3 className="text-xl font-bold text-red-800 mb-3 flex items-center gap-2">
+              <span className="text-2xl">⚠️</span>
+              تحذير: عدم توازن الميزانية
+            </h3>
+            {accountingAlerts.filter(a => a.type === 'error' && a.title.includes('الميزانية')).map((alert, idx) => (
+              <div key={idx}>
+                <p className="text-red-700 mb-2">{alert.message}</p>
+                <p className="text-sm text-red-600 italic">💡 {alert.suggestion}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* قائمة الدخل */}
+        <div className="bg-white p-8 rounded-xl shadow-lg">
+          <h2 className="text-2xl font-bold mb-6 text-center">قائمة الدخل (Compte de Résultat) - {currentYear}</h2>
+          <div className="max-w-2xl mx-auto">
+            <div className="space-y-2">
+              <div className="flex justify-between p-3 bg-green-50 rounded font-semibold text-lg">
+                <span>صافي المبيعات</span>
+                <span className="text-green-600">{formatCurrency(metrics.netSales)}</span>
+              </div>
+              
+              <div className="mt-4 mb-2 text-sm font-bold text-gray-600">تكلفة البضاعة المباعة:</div>
+              <div className="flex justify-between p-2 pr-6 text-sm">
+                <span>+ مخزون أول المدة</span>
+                <span>{formatCurrency(initialSettings.inventoryValue)}</span>
+              </div>
+              <div className="flex justify-between p-2 pr-6 text-sm">
+                <span>+ صافي المشتريات</span>
+                <span>{formatCurrency(metrics.netPurchases)}</span>
+              </div>
+              <div className="flex justify-between p-2 pr-6 text-sm border-b">
+                <span>- مخزون آخر المدة</span>
+                <span className="text-red-600">({formatCurrency(metrics.currentInventoryValue)})</span>
+              </div>
+              <div className="flex justify-between p-3 bg-red-50 rounded font-semibold">
+                <span>= تكلفة البضاعة المباعة</span>
+                <span className="text-red-600">({formatCurrency(metrics.cogs)})</span>
+              </div>
+              
+              <div className="flex justify-between p-3 bg-blue-50 rounded font-bold text-lg border-t-2 border-blue-300 mt-4">
+                <span>مجمل الربح (Marge Brute)</span>
+                <span className={metrics.grossProfit >= 0 ? 'text-blue-600' : 'text-red-600'}>
+                  {formatCurrency(metrics.grossProfit)}
+                </span>
+              </div>
+              
+              <div className="flex justify-between p-3 mt-4">
+                <span>المصاريف التشغيلية</span>
+                <span className="text-red-600">({formatCurrency(metrics.totalExpenses)})</span>
+              </div>
+              
+              <div className="flex justify-between p-4 bg-gradient-to-r from-emerald-100 to-green-100 rounded-lg font-bold text-xl border-t-4 border-emerald-400 mt-4">
+                <span>صافي الربح (Résultat Net)</span>
+                <span className={metrics.netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                  {formatCurrency(metrics.netProfit)}
+                </span>
+              </div>
+              
+              <div className="mt-6 p-4 bg-amber-50 rounded-lg border border-amber-200">
+                <div className="grid grid-cols-2 gap-4 text-center">
+                  <div>
+                    <div className="text-sm text-gray-600">هامش الربح الإجمالي</div>
+                    <div className="text-lg font-bold text-blue-600">{metrics.grossProfitMargin}%</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-gray-600">هامش الربح الصافي</div>
+                    <div className="text-lg font-bold text-emerald-600">{metrics.netProfitMargin}%</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* الميزانية العمومية */}
+        <div className="bg-white p-8 rounded-xl shadow-lg">
+          <h2 className="text-2xl font-bold mb-6 text-center">الميزانية العمومية - {currentYear}</h2>
+          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            {/* الأصول */}
+            <div>
+              <h3 className="text-lg font-bold mb-4 text-blue-600">الأصول</h3>
+              <div className="space-y-2">
+                <div className="flex justify-between p-2 border-b">
+                  <span>الخزينة</span>
+                  <span>{formatCurrency(metrics.finalCashBalance)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>البنك</span>
+                  <span>{formatCurrency(metrics.finalBankBalance)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>ديون الزبائن</span>
+                  <span>{formatCurrency(metrics.currentCustomersDebt)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>المخزون</span>
+                  <span>{formatCurrency(metrics.currentInventoryValue)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>السلع في السيارة</span>
+                  <span>{formatCurrency(metrics.currentGoodsInVehicle)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>الأصول الثابتة</span>
+                  <span>{formatCurrency(initialSettings.fixedAssets)}</span>
+                </div>
+                <div className="flex justify-between p-3 bg-blue-50 rounded font-bold text-lg border-t-2">
+                  <span>مجموع الأصول</span>
+                  <span className="text-blue-600">
+                    {formatCurrency(
+                      metrics.finalCashBalance + 
+                      metrics.finalBankBalance + 
+                      metrics.currentCustomersDebt + 
+                      metrics.currentInventoryValue + 
+                      metrics.currentGoodsInVehicle +
+                      initialSettings.fixedAssets
+                    )}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* الخصوم وحقوق الملكية */}
+            <div>
+              <h3 className="text-lg font-bold mb-4 text-red-600">الخصوم وحقوق الملكية</h3>
+              <div className="space-y-2">
+                <div className="flex justify-between p-2 border-b">
+                  <span>ديون الموردين</span>
+                  <span>{formatCurrency(metrics.currentSuppliersDebt)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>القروض</span>
+                  <span>{formatCurrency(initialSettings.loans)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b mt-4">
+                  <span>رأس المال</span>
+                  <span>{formatCurrency(initialSettings.capital)}</span>
+                </div>
+                <div className="flex justify-between p-2 border-b">
+                  <span>صافي الربح</span>
+                  <span>{formatCurrency(metrics.netProfit)}</span>
+                </div>
+                <div className="flex justify-between p-3 bg-red-50 rounded font-bold text-lg border-t-2">
+                  <span>مجموع الخصوم وحقوق الملكية</span>
+                  <span className="text-red-600">
+                    {formatCurrency(
+                      metrics.currentSuppliersDebt + 
+                      initialSettings.loans + 
+                      initialSettings.capital + 
+                      metrics.netProfit
+                    )}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {activeTab === 'closing' && (
+      <div className="space-y-6">
+        {/* مقارنة الأرصدة */}
+        <div className="bg-white p-8 rounded-xl shadow-lg">
+          <h2 className="text-2xl font-bold mb-6 text-center">مقارنة الأرصدة - {currentYear}</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="bg-gradient-to-r from-blue-600 to-blue-700 text-white">
+                  <th className="p-4 text-right">البيان</th>
+                  <th className="p-4 text-center">الرصيد الافتتاحي</th>
+                  <th className="p-4 text-center">الرصيد النهائي</th>
+                  <th className="p-4 text-center">الفرق</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { 
+                    label: 'الصندوق (النقدية)', 
+                    opening: initialSettings.cashBalance, 
+                    closing: metrics.finalCashBalance,
+                    isAsset: true
+                  },
+                  { 
+                    label: 'البنك', 
+                    opening: initialSettings.bankBalance, 
+                    closing: metrics.finalBankBalance,
+                    isAsset: true
+                  },
+                  { 
+                    label: 'المخزون', 
+                    opening: initialSettings.inventoryValue, 
+                    closing: metrics.currentInventoryValue,
+                    isAsset: true
+                  },
+                  { 
+                    label: 'السلع في السيارة', 
+                    opening: initialSettings.goodsInVehicle, 
+                    closing: metrics.currentGoodsInVehicle,
+                    isAsset: true
+                  },
+                  { 
+                    label: 'ديون الزبائن', 
+                    opening: initialSettings.customersDebt, 
+                    closing: metrics.currentCustomersDebt,
+                    isAsset: true
+                  },
+                  { 
+                    label: 'ديون الموردين', 
+                    opening: initialSettings.suppliersDebt, 
+                    closing: metrics.currentSuppliersDebt,
+                    isAsset: false // هذا التزام وليس أصل
+                  },
+                  { 
+                    label: 'رأس المال', 
+                    opening: initialSettings.capital, 
+                    closing: initialSettings.capital,
+                    isAsset: false
+                  }
+                ].map((item, idx) => {
+                  // للأصول: الفرق = النهائي - الابتدائي
+                  // للالتزامات: الفرق = الابتدائي - النهائي (عكسي)
+                  const diff = item.isAsset 
+                    ? item.closing - item.opening 
+                    : item.opening - item.closing;
+                  
+                  return (
+                    <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                      <td className="p-4 font-semibold">{item.label}</td>
+                      <td className="p-4 text-center">{formatCurrency(item.opening)}</td>
+                      <td className="p-4 text-center font-bold text-blue-600">{formatCurrency(item.closing)}</td>
+                      <td className={`p-4 text-center font-bold ${diff >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {diff >= 0 ? '+' : ''}{formatCurrency(diff)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          
+          <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <p className="text-sm text-gray-700 mb-2">
+              <strong>📊 ملاحظات مهمة:</strong>
+            </p>
+            <ul className="text-sm text-gray-700 space-y-1 mr-4">
+              <li>• <strong>الأصول</strong> (الصندوق، البنك، المخزون، ديون الزبائن): الفرق = النهائي - الابتدائي</li>
+              <li>• <strong>الالتزامات</strong> (ديون الموردين): الفرق = الابتدائي - النهائي</li>
+              <li>• زيادة ديون الموردين تظهر بالسالب (نحن مدينون أكثر)</li>
+              <li>• نقص ديون الموردين تظهر بالموجب (دفعنا الديون)</li>
+              <li>• <strong>هذه المقارنة للمعلومات فقط - الربح يُحسب من قائمة الدخل</strong></li>
+            </ul>
+          </div>
+        </div>
+
+        {/* توزيع الأرباح على الشركاء */}
+        <div className="bg-white p-8 rounded-xl shadow-lg">
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-bold">توزيع الأرباح على الشركاء</h2>
+            <button 
+              onClick={() => setPartners([...partners, {
+                id: partners.length + 1,
+                name: '',
+                contribution: 0
+              }])}
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg font-semibold hover:bg-blue-700"
+            >
+              + إضافة شريك
+            </button>
+          </div>
+
+          <div className="bg-gradient-to-r from-emerald-50 to-green-50 p-6 rounded-lg mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+              <div>
+                <div className="text-sm text-gray-600 mb-1">صافي الربح</div>
+                <div className="text-2xl font-bold text-emerald-600">{formatCurrency(metrics.netProfit)}</div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-600 mb-1">إجمالي المساهمات</div>
+                <div className="text-2xl font-bold text-blue-600">
+                  {formatCurrency(partners.reduce((sum, p) => sum + p.contribution, 0))}
+                </div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-600 mb-1">المتبقي للتوزيع</div>
+                <div className="text-2xl font-bold text-purple-600">
+                  {formatCurrency(metrics.netProfit - partners.reduce((sum, p) => {
+                    const totalContributions = partners.reduce((s, p) => s + p.contribution, 0);
+                    const share = totalContributions > 0 ? (p.contribution / totalContributions) * metrics.netProfit : 0;
+                    return sum + share;
+                  }, 0))}
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="bg-blue-600 text-white">
+                  <th className="p-4 text-right">اسم الشريك</th>
+                  <th className="p-4 text-center">المساهمة</th>
+                  <th className="p-4 text-center">النسبة %</th>
+                  <th className="p-4 text-center">حصة الربح</th>
+                  <th className="p-4 text-center">الإجمالي</th>
+                </tr>
+              </thead>
+              <tbody>
+                {partners.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="p-8 text-center text-gray-500">
+                      لا يوجد شركاء. اضغط "إضافة شريك" للبدء
+                    </td>
+                  </tr>
+                ) : (
+                  partners.map((partner, index) => {
+                    const totalContributions = partners.reduce((sum, p) => sum + p.contribution, 0);
+                    const percentage = totalContributions > 0 ? (partner.contribution / totalContributions * 100).toFixed(2) : 0;
+                    const profitShare = totalContributions > 0 ? (partner.contribution / totalContributions) * metrics.netProfit : 0;
+                    const total = partner.contribution + profitShare;
+                    
+                    return (
+                      <tr key={partner.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                        <td className="p-3">
+                          <input 
+                            type="text" 
+                            value={partner.name}
+                            onChange={(e) => {
+                              const newPartners = [...partners];
+                              newPartners[index].name = e.target.value;
+                              setPartners(newPartners);
+                            }}
+                            className="w-full px-3 py-2 border rounded-lg"
+                            placeholder="اسم الشريك"
+                          />
+                        </td>
+                        <td className="p-3">
+                          <input 
+                            type="number" 
+                            value={partner.contribution}
+                            onChange={(e) => {
+                              const newPartners = [...partners];
+                              newPartners[index].contribution = parseFloat(e.target.value) || 0;
+                              setPartners(newPartners);
+                            }}
+                            className="w-full px-3 py-2 border rounded-lg text-center"
+                            placeholder="0"
+                          />
+                        </td>
+                        <td className="p-3 text-center font-bold text-blue-600">
+                          {percentage}%
+                        </td>
+                        <td className="p-3 text-center font-bold text-green-600">
+                          {formatCurrency(profitShare)}
+                        </td>
+                        <td className="p-3 text-center font-bold text-purple-600">
+                          {formatCurrency(total)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+              {partners.length > 0 && (
+                <tfoot>
+                  <tr className="bg-gradient-to-r from-blue-100 to-purple-100 font-bold">
+                    <td className="p-4 text-right">الإجمالي</td>
+                    <td className="p-4 text-center">
+                      {formatCurrency(partners.reduce((sum, p) => sum + p.contribution, 0))}
+                    </td>
+                    <td className="p-4 text-center">100%</td>
+                    <td className="p-4 text-center text-green-600">
+                      {formatCurrency(partners.reduce((sum, p) => {
+                        const totalContributions = partners.reduce((s, p) => s + p.contribution, 0);
+                        return sum + (totalContributions > 0 ? (p.contribution / totalContributions) * metrics.netProfit : 0);
+                      }, 0))}
+                    </td>
+                    <td className="p-4 text-center text-purple-600">
+                      {formatCurrency(partners.reduce((sum, p) => {
+                        const totalContributions = partners.reduce((s, p) => s + p.contribution, 0);
+                        const profitShare = totalContributions > 0 ? (p.contribution / totalContributions) * metrics.netProfit : 0;
+                        return sum + p.contribution + profitShare;
+                      }, 0))}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+
+          <div className="mt-6 p-4 bg-amber-50 rounded-lg border border-amber-200">
+            <p className="text-sm text-gray-700">
+              💡 <strong>ملاحظة:</strong> يتم احتساب حصة كل شريك من الأرباح بناءً على نسبة مساهمته من إجمالي المساهمات. 
+              الإجمالي = المساهمة + حصة الربح
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+</div>
+);
+};
+
+export default AccountingSystem;
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<AccountingSystem />);
+  </script>
+</body>
+</html>
